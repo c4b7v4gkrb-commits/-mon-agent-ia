@@ -1,0 +1,21 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mon-agent-ia",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-28",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AGENT_STATE",
+        "class_name": "AgentState"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["AgentState"]
+    }
+  ]
+}
