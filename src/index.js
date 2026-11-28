@@ -1,4 +1,4 @@
-
+// Nouvelle version
 export class AgentState {
   constructor(ctx, env) {
     this.ctx = ctx;
