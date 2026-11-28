@@ -87,15 +87,21 @@ small{color:#aaa}
 <ul id="missions"></ul>
 <script>
 function headers(){
-  return {"Authorization":"Bearer "+document.getElementById("token").value,
-          "Content-Type":"application/json"};
+  return {
+    "Authorization":"Bearer "+document.getElementById("token").value,
+    "Content-Type":"application/json"
+  };
 }
 async function addMission(){
   const title=document.getElementById("title").value.trim();
   const message=document.getElementById("message");
   if(!title){message.textContent="Écris un titre.";return;}
   try{
-    const r=await fetch("/api/missions",{method:"POST",headers:headers(),body:JSON.stringify({title})});
+    const r=await fetch("/api/missions",{
+      method:"POST",
+      headers:headers(),
+      body:JSON.stringify({title})
+    });
     const data=await r.json();
     if(!r.ok){message.textContent=data.error||"Erreur";return;}
     message.textContent="Mission enregistrée.";
@@ -127,7 +133,19 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/health") {
-      return Response.json({ status: "online", name: "mon-agent-ia" });
+      return Response.json({
+        status: "online",
+        name: "mon-agent-ia"
+      });
+    }
+
+    // Diagnostic temporaire : ne révèle jamais la valeur du secret.
+    if (url.pathname === "/diagnostic") {
+      return Response.json({
+        worker: "mon-agent-ia",
+        tokenConfigured: Boolean(env.AGENT_API_TOKEN),
+        availableBindings: Object.keys(env)
+      });
     }
 
     if (url.pathname === "/app" && request.method === "GET") {
@@ -137,10 +155,16 @@ export default {
     }
 
     if (!env.AGENT_API_TOKEN) {
-      return Response.json({ error: "Serveur non configuré" }, { status: 503 });
+      console.error("AGENT_API_TOKEN absent de l'environnement du Worker");
+      return Response.json({
+        error: "Secret absent de l'environnement du Worker"
+      }, { status: 503 });
     }
 
-    if (request.headers.get("Authorization") !== `Bearer ${env.AGENT_API_TOKEN}`) {
+    if (
+      request.headers.get("Authorization") !==
+      `Bearer ${env.AGENT_API_TOKEN}`
+    ) {
       return Response.json({ error: "Accès refusé" }, { status: 401 });
     }
 
