@@ -18,9 +18,6 @@
       "new_sqlite_classes": ["AgentState"]
     }
   ],
-  "secrets": {
-    "required": ["AGENT_API_TOKEN"]
-  },
   "observability": {
     "logs": {
       "enabled": true,
