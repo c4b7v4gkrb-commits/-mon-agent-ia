@@ -77,52 +77,128 @@ small{color:#aaa}
 <body>
 <h1>Mon agent IA</h1>
 <p>Interface de gestion des missions</p>
+
 <label>Clé secrète</label>
-<input id="token" type="password" placeholder="AGENT_API_TOKEN">
+<input id="token" type="password" placeholder="AGENT_API_TOKEN" autocomplete="current-password">
+
 <label>Nouvelle mission</label>
 <input id="title" placeholder="Exemple : organiser mon planning">
+
 <button onclick="addMission()">Créer la mission</button>
 <button onclick="loadMissions()">Actualiser les missions</button>
+
 <p id="message"></p>
 <ul id="missions"></ul>
+
 <script>
-function headers(){
+const tokenInput = document.getElementById("token");
+const message = document.getElementById("message");
+
+function saveToken() {
+  const token = tokenInput.value.trim();
+
+  try {
+    if (token) {
+      sessionStorage.setItem("agent_api_token", token);
+    } else {
+      sessionStorage.removeItem("agent_api_token");
+    }
+  } catch (e) {
+    message.textContent = "Impossible de mémoriser la clé dans cet onglet.";
+  }
+}
+
+function headers() {
+  saveToken();
+
   return {
-    "Authorization":"Bearer "+document.getElementById("token").value,
-    "Content-Type":"application/json"
+    "Authorization": "Bearer " + tokenInput.value.trim(),
+    "Content-Type": "application/json"
   };
 }
-async function addMission(){
-  const title=document.getElementById("title").value.trim();
-  const message=document.getElementById("message");
-  if(!title){message.textContent="Écris un titre.";return;}
-  try{
-    const r=await fetch("/api/missions",{
-      method:"POST",
-      headers:headers(),
-      body:JSON.stringify({title})
+
+tokenInput.addEventListener("input", saveToken);
+
+async function addMission() {
+  const title = document.getElementById("title").value.trim();
+
+  if (!title) {
+    message.textContent = "Écris un titre.";
+    return;
+  }
+
+  if (!tokenInput.value.trim()) {
+    message.textContent = "Saisis ta clé secrète.";
+    return;
+  }
+
+  try {
+    const r = await fetch("/api/missions", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ title })
     });
-    const data=await r.json();
-    if(!r.ok){message.textContent=data.error||"Erreur";return;}
-    message.textContent="Mission enregistrée.";
-    document.getElementById("title").value="";
-    loadMissions();
-  }catch(e){message.textContent="Erreur de connexion.";}
+
+    const data = await r.json();
+
+    if (!r.ok) {
+      message.textContent = data.error || "Erreur";
+      return;
+    }
+
+    document.getElementById("title").value = "";
+    message.textContent = "Mission enregistrée.";
+    await loadMissions();
+  } catch (e) {
+    message.textContent = "Erreur de connexion.";
+  }
 }
-async function loadMissions(){
-  const message=document.getElementById("message");
-  try{
-    const r=await fetch("/api/missions",{headers:headers()});
-    const data=await r.json();
-    if(!r.ok){message.textContent=data.error||"Erreur";return;}
-    document.getElementById("missions").innerHTML="";
-    data.forEach(m=>{
-      const li=document.createElement("li");
-      li.textContent=m.title+" — "+m.status;
-      document.getElementById("missions").appendChild(li);
+
+async function loadMissions() {
+  if (!tokenInput.value.trim()) {
+    message.textContent = "Saisis ta clé secrète pour charger les missions.";
+    return;
+  }
+
+  try {
+    const r = await fetch("/api/missions", {
+      headers: headers()
     });
-    message.textContent=data.length+" mission(s) trouvée(s).";
-  }catch(e){message.textContent="Erreur de connexion.";}
+
+    const data = await r.json();
+
+    if (!r.ok) {
+      message.textContent = r.status === 401
+        ? "Clé incorrecte. Vérifie ton authentification."
+        : (data.error || "Erreur");
+      return;
+    }
+
+    const list = document.getElementById("missions");
+    list.replaceChildren();
+
+    data.forEach(m => {
+      const li = document.createElement("li");
+      li.textContent = m.title + " — " + m.status;
+      list.appendChild(li);
+    });
+
+    message.textContent = data.length + " mission(s) trouvée(s).";
+  } catch (e) {
+    message.textContent = "Erreur de connexion.";
+  }
+}
+
+// Restauration automatique après actualisation
+try {
+  const savedToken = sessionStorage.getItem("agent_api_token");
+
+  if (savedToken) {
+    tokenInput.value = savedToken;
+    loadMissions();
+  }
+} catch (e) {
+  message.textContent = "Saisis ta clé secrète.";
 }
 </script>
 </body>
@@ -139,7 +215,6 @@ export default {
       });
     }
 
-    // Diagnostic temporaire : ne révèle jamais la valeur du secret.
     if (url.pathname === "/diagnostic") {
       return Response.json({
         worker: "mon-agent-ia",
@@ -163,7 +238,7 @@ export default {
 
     if (
       request.headers.get("Authorization") !==
-      `Bearer ${env.AGENT_API_TOKEN}`
+      \`Bearer \${env.AGENT_API_TOKEN}\`
     ) {
       return Response.json({ error: "Accès refusé" }, { status: 401 });
     }
